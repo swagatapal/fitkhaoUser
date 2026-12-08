@@ -242,7 +242,7 @@ class PujoOfferTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.radius20),
       ),
       child: Text(
-        '🪔 PUJO SPECIAL OFFER',
+        'LIMITED TIME OFFER',
         style: TextStyle(
           fontSize: 8.5,
           fontWeight: AppTypography.extraBold,
