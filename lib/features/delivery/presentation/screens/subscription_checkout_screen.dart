@@ -12,6 +12,7 @@ import '../../../auth/providers/auth_provider.dart';
 import '../../models/coupon_model.dart';
 import '../../models/referral_model.dart';
 import '../../models/subscription_pricing_preview_model.dart';
+import '../../providers/subscription_detail_provider.dart';
 import '../../providers/subscription_plan_provider.dart';
 import '../../providers/subscription_pricing_provider.dart';
 import '../../providers/wallet_provider.dart';
@@ -200,7 +201,7 @@ class _SubscriptionCheckoutScreenState
 
   // ── Payment flow ───────────────────────────────────────────────────────────
 
-  void _onPayTapped() {
+  Future<void> _onPayTapped() async {
     if (_isProcessing) return;
     final preview = _preview;
     if (preview == null) return; // not loaded yet
@@ -218,6 +219,26 @@ class _SubscriptionCheckoutScreenState
             behavior: SnackBarBehavior.floating,
           ),
         );
+      return;
+    }
+
+    // Last-moment re-check (the plan screen may be stale): one upcoming plan
+    // at a time. A failed lookup blocks rather than risk a second purchase.
+    setState(() => _isProcessing = true);
+    String? blocked;
+    try {
+      final upcoming = await ref.refresh(upcomingSubscriptionsProvider.future);
+      if (upcoming.isNotEmpty) {
+        blocked = 'You already have an upcoming plan. Cancel it or wait until '
+            'it starts to buy another.';
+      }
+    } catch (_) {
+      blocked = 'Could not check your upcoming plans. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() => _isProcessing = false);
+    if (blocked != null) {
+      _showError(blocked);
       return;
     }
 

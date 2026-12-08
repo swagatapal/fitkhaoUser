@@ -8,6 +8,7 @@ import '../../../../core/constants/app_typography.dart';
 import '../../../../core/utils/time_converter.dart';
 import '../../../../core/auth/auth_gate.dart';
 import '../../../../core/providers/session_provider.dart';
+import '../../providers/subscription_detail_provider.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../auth/providers/auth_provider.dart';
 import '../../models/subscription_plan_model.dart';
@@ -853,6 +854,7 @@ class _PlanCard extends ConsumerWidget {
     final isRecommended = plan.features.suggestedPlan;
     // Only the user's existing plan can be renewed, and only while the
     // backend reports its renewal window as open.
+    final hasUpcoming = ref.watch(_hasUpcomingPlanProvider);
     final isRenewable = ref.watch(
       authProvider.select((s) => _isRenewable(s.renewalSubscription, plan)),
     );
@@ -974,18 +976,23 @@ class _PlanCard extends ConsumerWidget {
                 width: double.infinity,
                 height: AppSizes.buttonHeightSmall,
                 child: ElevatedButton.icon(
-                  onPressed: () => _openSubscriptionCheckout(
-                    context,
-                    ref,
-                    plan,
-                    reason: 'renew your plan',
-                  ),
+                  onPressed: hasUpcoming
+                      ? null
+                      : () => _openSubscriptionCheckout(
+                            context,
+                            ref,
+                            plan,
+                            reason: 'renew your plan',
+                          ),
                   icon: const Icon(Icons.autorenew_rounded,
                       size: AppSizes.icon18),
                   label: _RenewPriceLabel(plan: plan),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryGreen,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor:
+                        AppColors.borderColor.withValues(alpha: 0.6),
+                    disabledForegroundColor: AppColors.textSecondary,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppSizes.radius8),
@@ -993,6 +1000,18 @@ class _PlanCard extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (hasUpcoming)
+                const Padding(
+                  padding: EdgeInsets.only(top: AppSizes.spacing6),
+                  child: Text(
+                    'You already have an upcoming plan.',
+                    style: TextStyle(
+                      fontSize: AppTypography.fontSize12,
+                      color: AppColors.textSecondary,
+                      fontFamily: 'Lato',
+                    ),
+                  ),
+                ),
             ],
           ],
         ),
@@ -1390,14 +1409,49 @@ class _GracePeriodBanner extends ConsumerWidget {
   }
 }
 
+/// True once the signed-in user has an upcoming (paid, not started) plan —
+/// drives the disabled Subscribe / Renew buttons. Guests have none.
+final _hasUpcomingPlanProvider = Provider.autoDispose<bool>((ref) {
+  if (ref.watch(isGuestProvider)) return false;
+  return ref.watch(upcomingSubscriptionsProvider).valueOrNull?.isNotEmpty ??
+      false;
+});
+
 /// Opens checkout for [plan] — used both to subscribe and to renew the
 /// existing plan. Plans are browsable by anyone; buying one needs an account.
-void _openSubscriptionCheckout(
+Future<void> _openSubscriptionCheckout(
   BuildContext context,
   WidgetRef ref,
   SubscriptionPlan plan, {
   required String reason,
-}) {
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void warn(String msg) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(msg),
+      backgroundColor: const Color(0xFFC66301),
+      behavior: SnackBarBehavior.floating,
+    ));
+
+  // One upcoming (paid, not yet started) plan at a time. Guests have none, so
+  // only signed-in users are checked; a failed lookup blocks rather than risk a
+  // second purchase.
+  if (!ref.read(isGuestProvider)) {
+    try {
+      final upcoming = await ref.refresh(upcomingSubscriptionsProvider.future);
+      if (upcoming.isNotEmpty) {
+        warn('You already have an upcoming plan. Cancel it or wait until it '
+            'starts to buy another.');
+        return;
+      }
+    } catch (_) {
+      warn('Could not check your upcoming plans. Please try again.');
+      return;
+    }
+  }
+  if (!context.mounted) return;
+
   AuthGate.run(
     context,
     ref,
@@ -1423,6 +1477,7 @@ class _SubscribeBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hasActive =
         ref.watch(walletProvider.select((s) => s.hasActiveSubscription));
+    final hasUpcoming = ref.watch(_hasUpcomingPlanProvider);
     // Renewal window is reported by the profile API; while it is open an
     // active subscriber may buy the next term instead of being blocked.
     final canRenew = ref.watch(
@@ -1449,7 +1504,10 @@ class _SubscribeBar extends ConsumerWidget {
 
     final String label;
     final VoidCallback? onPressed;
-    if (hasActive) {
+    if (hasUpcoming) {
+      label = 'You already have an upcoming plan';
+      onPressed = null;
+    } else if (hasActive) {
       // Subscribers can't buy a new plan here; renewal of the existing plan
       // is offered on that plan's own card while the window is open.
       label = canRenew
