@@ -14,6 +14,9 @@ class RazorpayPaymentConfig {
   final String customerEmail;
   final String customerContact;
 
+  /// Key id returned by the backend with the order; falls back to the app key.
+  final String? keyId;
+
   const RazorpayPaymentConfig({
     required this.amountInPaise,
     required this.orderId,
@@ -21,6 +24,7 @@ class RazorpayPaymentConfig {
     required this.customerName,
     required this.customerEmail,
     required this.customerContact,
+    this.keyId,
   });
 }
 
@@ -52,9 +56,9 @@ class RazorpayPaymentConfig {
 class RazorpayService {
   // ── Test key — swap for live key before production release ───────────────
   // //dev
-  // static const String _KeyId = 'rzp_test_T2flTl66nhmAnC';
+   static const String _KeyId = 'rzp_test_T2flTl66nhmAnC';
   //live
-  static const String _KeyId = 'rzp_live_So8WdDY0fRhLfF';
+ // static const String _KeyId = 'rzp_live_So8WdDY0fRhLfF';
 
   static String get _keyId => _KeyId;
   // ─────────────────────────────────────────────────────────────────────────
@@ -124,7 +128,7 @@ class RazorpayService {
   /// Opens the Razorpay checkout sheet.
   void open(RazorpayPaymentConfig config) {
     final options = <String, dynamic>{
-      'key': _keyId,
+      'key': (config.keyId?.isNotEmpty ?? false) ? config.keyId : _keyId,
       'amount': config.amountInPaise,
       if (config.orderId.isNotEmpty) 'order_id': config.orderId,
       'name': 'FitKhao',

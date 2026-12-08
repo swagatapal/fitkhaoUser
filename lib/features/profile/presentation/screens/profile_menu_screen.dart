@@ -16,6 +16,7 @@ import '../../../policy/presentation/screens/policy_screen.dart';
 import '../../../delivery/presentation/screens/subscription_plan_screen.dart';
 import '../../../delivery/presentation/screens/cart_screen.dart';
 import '../../../delivery/providers/kitchen_provider.dart';
+import '../../../pathology/presentation/screens/pathology_tests_screen.dart';
 import 'address_list_screen.dart';
 import 'all_coupons_screen.dart';
 import 'edit_profile_screen.dart';
@@ -166,6 +167,19 @@ class ProfileMenuScreen extends ConsumerWidget {
                                 () => ProfileMenuActions.open(
                                   context,
                                   const HistoryScreen(),
+                                ),
+                              ),
+                            ),
+                            _MenuEntry(
+                              icon: Icons.biotech_outlined,
+                              color: const Color(0xFF3F51B5),
+                              title: 'Book Test',
+                              subtitle: 'Lab tests & reports',
+                              onTap: gated(
+                                'book a lab test',
+                                () => ProfileMenuActions.open(
+                                  context,
+                                  const PathologyTestsScreen(),
                                 ),
                               ),
                             ),
