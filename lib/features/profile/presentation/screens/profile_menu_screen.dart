@@ -170,19 +170,19 @@ class ProfileMenuScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            _MenuEntry(
-                              icon: Icons.biotech_outlined,
-                              color: const Color(0xFF3F51B5),
-                              title: 'Book Test',
-                              subtitle: 'Lab tests & reports',
-                              onTap: gated(
-                                'book a lab test',
-                                () => ProfileMenuActions.open(
-                                  context,
-                                  const PathologyTestsScreen(),
-                                ),
-                              ),
-                            ),
+                            // _MenuEntry(
+                            //   icon: Icons.biotech_outlined,
+                            //   color: const Color(0xFF3F51B5),
+                            //   title: 'Book Test',
+                            //   subtitle: 'Lab tests & reports',
+                            //   onTap: gated(
+                            //     'book a lab test',
+                            //     () => ProfileMenuActions.open(
+                            //       context,
+                            //       const PathologyTestsScreen(),
+                            //     ),
+                            //   ),
+                            // ),
                             _MenuEntry(
                               icon: Icons.history_rounded,
                               color: const Color(0xFF20A39E),

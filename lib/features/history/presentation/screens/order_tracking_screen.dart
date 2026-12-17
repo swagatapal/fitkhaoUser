@@ -470,7 +470,8 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen> {
     final subtotal = order.subtotal;
     final platformCharge = pricing.platformFee;
     final deliveryCharge = pricing.deliveryCharge;
-    final tax = (subtotal + platformCharge) * pricing.gstRate;
+    final taxRate = pricing.gstRate + pricing.commissionCharge;
+    final tax = (subtotal + platformCharge) * taxRate;
     final discount = order.discount;
     final total = subtotal + tax + platformCharge + deliveryCharge - discount;
 
@@ -505,7 +506,7 @@ class _OrderTrackingScreenState extends ConsumerState<OrderTrackingScreen> {
           _buildPriceRow('Subtotal', subtotal),
           const SizedBox(height: AppSizes.spacing8),
           _buildPriceRow(
-              'Commission and taxes (${((pricing.gstRate) * 100).toStringAsFixed(0)}%)',
+              'Commission and taxes (${(taxRate * 100).toStringAsFixed(0)}%)',
               tax),
           const SizedBox(height: AppSizes.spacing8),
           platformCharge == 0.0
