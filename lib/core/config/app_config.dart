@@ -83,6 +83,11 @@ class AppConfig {
   static const String consultationCancelSlotPath =
       '/api/user/consultations/cancel-slot';
 
+  /// Pathology (lab tests) — see pathology-user-api.txt. All auth.
+  /// shortcut: assumes the `/api` mount like every other route; change here
+  /// if the backend serves it at bare `/pathology`.
+  static const String pathologyPath = '/api/pathology';
+
   /// All consultations for a subscription (GET, `?subscriptionId=`).
   static const String consultationsPath = '/api/consultations';
 

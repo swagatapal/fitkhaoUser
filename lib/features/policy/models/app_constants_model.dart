@@ -3,8 +3,11 @@ class PricingConstants {
   /// Fixed platform fee added on top of the plan price (in ₹).
   final double platformFee;
 
-  /// GST rate as a percentage (e.g. 18 means 18%). Applied on planPrice + platformFee.
+  /// GST rate as a fraction (0.05 = 5%). Applied on planPrice + platformFee.
   final double gstRate;
+
+  /// Commission rate as a fraction (0.05 = 5%). Applied on planPrice + platformFee.
+  final double commissionCharge;
 
   /// Fixed delivery charge (in ₹).
   final double deliveryCharge;
@@ -17,7 +20,8 @@ class PricingConstants {
 
   const PricingConstants({
     this.platformFee = 7,
-    this.gstRate = 5,
+    this.gstRate = 0.05,
+    this.commissionCharge = 0.05,
     this.deliveryCharge = 0,
     this.minTopupAmount = 1,
     this.maxTopupAmount = 10000,
@@ -28,7 +32,8 @@ class PricingConstants {
   factory PricingConstants.fromMap(Map<String, dynamic> map) {
     return PricingConstants(
       platformFee: (map['platformFee'] as num?)?.toDouble() ?? 7,
-      gstRate: (map['gstRate'] as num?)?.toDouble() ?? 5,
+      gstRate: (map['gstRate'] as num?)?.toDouble() ?? 0.05,
+      commissionCharge: (map['commissionCharge'] as num?)?.toDouble() ?? 0.05,
       deliveryCharge: (map['deliveryCharge'] as num?)?.toDouble() ?? 0,
       minTopupAmount: (map['minTopupAmount'] as num?)?.toInt() ?? 1,
       maxTopupAmount: (map['maxTopupAmount'] as num?)?.toInt() ?? 10000,

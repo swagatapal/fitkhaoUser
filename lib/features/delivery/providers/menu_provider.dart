@@ -224,7 +224,7 @@ class AllDishesNotifier extends StateNotifier<AllDishesState> {
   AllDishesNotifier(this._repo) : super(const AllDishesState());
 
   /// Page size of the "All" view; the next page loads on scroll.
-  static const int allPageSize = 10;
+  static const int allPageSize = 300;
 
   /// Page size of a per-category view; the next page loads on scroll.
   static const int categoryPageSize = 20;
