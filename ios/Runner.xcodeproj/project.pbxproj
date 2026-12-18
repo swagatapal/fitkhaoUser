@@ -204,7 +204,7 @@
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				CDB8764FAD70806ABAA36F6A /* [CP] Embed Pods Frameworks */,
 				8A6710B5E66C0FDC55732FF2 /* [CP] Copy Pods Resources */,
-				0B32C8A1F577EC68D4CC3BA7 /* [FITKHAO] Copy vendored xcframework dSYMs */,
+				C6DADC40E89B09AF75E4BCB3 /* [FITKHAO] Copy missing framework dSYMs */,
 			);
 			buildRules = (
 			);
@@ -277,24 +277,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		0B32C8A1F577EC68D4CC3BA7 /* [FITKHAO] Copy vendored xcframework dSYMs */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "[FITKHAO] Copy vendored xcframework dSYMs";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -euo pipefail\n\n# Only archives/release builds carry dSYMs.\n[ \"${DEBUG_INFORMATION_FORMAT:-}\" = \"dwarf-with-dsym\" ] || exit 0\n[ -n \"${DWARF_DSYM_FOLDER_PATH:-}\" ] || exit 0\nmkdir -p \"${DWARF_DSYM_FOLDER_PATH}\"\n\n# Device and simulator slices ship dSYMs with identical names but different\n# UUIDs, so pick the slice matching what we are building.\nif [ \"${PLATFORM_NAME}\" = \"iphonesimulator\" ]; then\n  slice_filter=\"simulator\"\nelse\n  slice_filter=\"device\"\nfi\n\nfind \"${PODS_ROOT}\" -type d -name '*.framework.dSYM' -path '*.xcframework/*' | while read -r dsym; do\n  case \"$dsym\" in\n    *-simulator/*) [ \"$slice_filter\" = \"simulator\" ] || continue ;;\n    *)             [ \"$slice_filter\" = \"device\" ]    || continue ;;\n  esac\n\n  name=\"$(basename \"$dsym\")\"\n  dest=\"${DWARF_DSYM_FOLDER_PATH}/${name}\"\n  if [ -d \"$dest\" ]; then continue; fi\n\n  # Only ship a dSYM whose UUID matches a binary actually embedded in the app.\n  binary_name=\"${name%.framework.dSYM}\"\n  embedded=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/${binary_name}.framework/${binary_name}\"\n  [ -f \"$embedded\" ] || continue\n\n  dwarf=\"${dsym}/Contents/Resources/DWARF/${binary_name}\"\n  [ -f \"$dwarf\" ] || continue\n  if [ \"$(dwarfdump --uuid \"$dwarf\" | awk '{print $2}' | sort -u)\"      != \"$(dwarfdump --uuid \"$embedded\" | awk '{print $2}' | sort -u)\" ]; then\n    continue\n  fi\n\n  echo \"Copying missing dSYM: ${name}\"\n  cp -R \"$dsym\" \"${DWARF_DSYM_FOLDER_PATH}/\"\ndone\n";
-		};
 		18B0ECB4DED8CF32573BC125 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -333,24 +315,6 @@
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" embed_and_thin";
 		};
-		4626D82212CD50F08373D50B /* [FITKHAO] Copy vendored xcframework dSYMs */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "[FITKHAO] Copy vendored xcframework dSYMs";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -euo pipefail\n\n# Only archives/release builds carry dSYMs.\n[ \"${DEBUG_INFORMATION_FORMAT:-}\" = \"dwarf-with-dsym\" ] || exit 0\n[ -n \"${DWARF_DSYM_FOLDER_PATH:-}\" ] || exit 0\nmkdir -p \"${DWARF_DSYM_FOLDER_PATH}\"\n\n# Device and simulator slices ship dSYMs with identical names but different\n# UUIDs, so pick the slice matching what we are building.\nif [ \"${PLATFORM_NAME}\" = \"iphonesimulator\" ]; then\n  slice_filter=\"simulator\"\nelse\n  slice_filter=\"device\"\nfi\n\nfind \"${PODS_ROOT}\" -type d -name '*.framework.dSYM' -path '*.xcframework/*' | while read -r dsym; do\n  case \"$dsym\" in\n    *-simulator/*) [ \"$slice_filter\" = \"simulator\" ] || continue ;;\n    *)             [ \"$slice_filter\" = \"device\" ]    || continue ;;\n  esac\n\n  name=\"$(basename \"$dsym\")\"\n  dest=\"${DWARF_DSYM_FOLDER_PATH}/${name}\"\n  if [ -d \"$dest\" ]; then continue; fi\n\n  # Only ship a dSYM whose UUID matches a binary actually embedded in the app.\n  binary_name=\"${name%.framework.dSYM}\"\n  embedded=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/${binary_name}.framework/${binary_name}\"\n  [ -f \"$embedded\" ] || continue\n\n  dwarf=\"${dsym}/Contents/Resources/DWARF/${binary_name}\"\n  [ -f \"$dwarf\" ] || continue\n  if [ \"$(dwarfdump --uuid \"$dwarf\" | awk '{print $2}' | sort -u)\"      != \"$(dwarfdump --uuid \"$embedded\" | awk '{print $2}' | sort -u)\" ]; then\n    continue\n  fi\n\n  echo \"Copying missing dSYM: ${name}\"\n  cp -R \"$dsym\" \"${DWARF_DSYM_FOLDER_PATH}/\"\ndone\n";
-		};
 		8A6710B5E66C0FDC55732FF2 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -382,6 +346,24 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+		};
+		C6DADC40E89B09AF75E4BCB3 /* [FITKHAO] Copy missing framework dSYMs */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "[FITKHAO] Copy missing framework dSYMs";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\n\n# Only archives/release builds carry dSYMs.\n[ \"${DEBUG_INFORMATION_FORMAT:-}\" = \"dwarf-with-dsym\" ] || exit 0\n[ -n \"${DWARF_DSYM_FOLDER_PATH:-}\" ] || exit 0\nmkdir -p \"${DWARF_DSYM_FOLDER_PATH}\"\n\n# Device and simulator slices ship dSYMs with identical names but different\n# UUIDs, so pick the slice matching what we are building.\nif [ \"${PLATFORM_NAME}\" = \"iphonesimulator\" ]; then\n  slice_filter=\"simulator\"\nelse\n  slice_filter=\"device\"\nfi\n\nsearch_roots=\"${PODS_ROOT}\"\n# The engine cache holds release/profile and extension-safe variants, each\n# with a different UUID; the UUID check below picks the embedded one.\nif [ -n \"${FLUTTER_ROOT:-}\" ] && [ -d \"${FLUTTER_ROOT}/bin/cache/artifacts/engine\" ]; then\n  search_roots=\"${search_roots} ${FLUTTER_ROOT}/bin/cache/artifacts/engine\"\nfi\n\nfor root in ${search_roots}; do\n  [ -d \"$root\" ] || continue\n  find \"$root\" -type d -name '*.framework.dSYM' -path '*.xcframework/*' | while read -r dsym; do\n    case \"$dsym\" in\n      *-simulator/*) [ \"$slice_filter\" = \"simulator\" ] || continue ;;\n      *)             [ \"$slice_filter\" = \"device\" ]    || continue ;;\n    esac\n\n    name=\"$(basename \"$dsym\")\"\n    dest=\"${DWARF_DSYM_FOLDER_PATH}/${name}\"\n    if [ -d \"$dest\" ]; then continue; fi\n\n    # Only ship a dSYM whose UUID matches a binary actually embedded here.\n    binary_name=\"${name%.framework.dSYM}\"\n    embedded=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/${binary_name}.framework/${binary_name}\"\n    [ -f \"$embedded\" ] || continue\n\n    dwarf=\"${dsym}/Contents/Resources/DWARF/${binary_name}\"\n    [ -f \"$dwarf\" ] || continue\n\n    # A fat dSYM (arm64 + arm64e) legitimately covers a thinned binary, so\n    # require containment, not equality, of the UUID sets.\n    dsym_uuids=\"$(dwarfdump --uuid \"$dwarf\" | awk '{print $2}' | sort -u)\"\n    covered=1\n    for u in $(dwarfdump --uuid \"$embedded\" | awk '{print $2}' | sort -u); do\n      printf '%s\n' \"$dsym_uuids\" | grep -qxF \"$u\" || covered=0\n    done\n    [ \"$covered\" = \"1\" ] || continue\n\n    echo \"Copying missing dSYM: ${name}\"\n    cp -R \"$dsym\" \"${DWARF_DSYM_FOLDER_PATH}/\"\n  done\ndone\n";
 		};
 		CC7B75007874813FB77FEC4D /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;

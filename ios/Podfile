@@ -60,20 +60,36 @@ post_install do |installer|
     end
   end
 
-  # ── Vendored xcframework dSYMs ──────────────────────────────────────────────
-  # Xcode unpacks every xcframework belonging to one pod into a single staging
-  # directory (XCFrameworkIntermediates/<pod>/). When a pod vendors more than one
-  # xcframework and each ships its own dSYMs/ folder, the later one REPLACES the
-  # earlier — so razorpay-core-pod loses Razorpay.framework.dSYM to
-  # RazorpayCore.framework.dSYM, and App Store Connect reports the missing UUID.
+  # ── Missing dSYMs (vendored xcframeworks + Flutter engine) ──────────────
+  # Two causes, one fix. Both surface as "Upload Symbols Failed" on App Store
+  # Connect, naming a UUID with no DWARF file:
   #
-  # Copy the dSYMs into the archive ourselves, straight from the pod, which is
-  # unaffected by the collision.
+  # 1. Xcode unpacks every xcframework belonging to one pod into a single staging
+  #    directory (XCFrameworkIntermediates/<pod>/). When a pod vendors more than
+  #    one xcframework and each ships its own dSYMs/ folder, the later one
+  #    REPLACES the earlier — so razorpay-core-pod loses Razorpay.framework.dSYM
+  #    to RazorpayCore.framework.dSYM.
+  # 2. Flutter's xcode_backend copies Flutter.framework out of the engine cache
+  #    but never the dSYM sitting beside it, so the engine UUID is never
+  #    symbolicated.
+  #
+  # Copy the dSYMs into the archive ourselves, straight from the source trees,
+  # which are unaffected by the collision.
   user_project = installer.aggregate_targets.first.user_project
   runner = user_project.targets.find { |t| t.name == 'Runner' }
-  phase_name = '[FITKHAO] Copy vendored xcframework dSYMs'
-  runner.build_phases.delete_if do |phase|
-    phase.respond_to?(:name) && phase.name == phase_name
+  phase_name = '[FITKHAO] Copy missing framework dSYMs'
+  # Detaching from build_phases alone leaves the PBXShellScriptBuildPhase object
+  # behind, so every `pod install` would orphan another copy into the pbxproj.
+  [phase_name, '[FITKHAO] Copy vendored xcframework dSYMs'].each do |stale_name|
+    user_project.objects
+                .select { |o|
+                  o.isa == 'PBXShellScriptBuildPhase' &&
+                    o.respond_to?(:name) && o.name == stale_name
+                }
+                .each do |stale|
+                  runner.build_phases.delete(stale)
+                  stale.remove_from_project
+                end
   end
   phase = runner.new_shell_script_build_phase(phase_name)
   phase.shell_script = <<~SCRIPT
@@ -92,30 +108,45 @@ post_install do |installer|
       slice_filter="device"
     fi
 
-    find "${PODS_ROOT}" -type d -name '*.framework.dSYM' -path '*.xcframework/*' | while read -r dsym; do
-      case "$dsym" in
-        *-simulator/*) [ "$slice_filter" = "simulator" ] || continue ;;
-        *)             [ "$slice_filter" = "device" ]    || continue ;;
-      esac
+    search_roots="${PODS_ROOT}"
+    # The engine cache holds release/profile and extension-safe variants, each
+    # with a different UUID; the UUID check below picks the embedded one.
+    if [ -n "${FLUTTER_ROOT:-}" ] && [ -d "${FLUTTER_ROOT}/bin/cache/artifacts/engine" ]; then
+      search_roots="${search_roots} ${FLUTTER_ROOT}/bin/cache/artifacts/engine"
+    fi
 
-      name="$(basename "$dsym")"
-      dest="${DWARF_DSYM_FOLDER_PATH}/${name}"
-      if [ -d "$dest" ]; then continue; fi
+    for root in ${search_roots}; do
+      [ -d "$root" ] || continue
+      find "$root" -type d -name '*.framework.dSYM' -path '*.xcframework/*' | while read -r dsym; do
+        case "$dsym" in
+          *-simulator/*) [ "$slice_filter" = "simulator" ] || continue ;;
+          *)             [ "$slice_filter" = "device" ]    || continue ;;
+        esac
 
-      # Only ship a dSYM whose UUID matches a binary actually embedded in the app.
-      binary_name="${name%.framework.dSYM}"
-      embedded="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/${binary_name}.framework/${binary_name}"
-      [ -f "$embedded" ] || continue
+        name="$(basename "$dsym")"
+        dest="${DWARF_DSYM_FOLDER_PATH}/${name}"
+        if [ -d "$dest" ]; then continue; fi
 
-      dwarf="${dsym}/Contents/Resources/DWARF/${binary_name}"
-      [ -f "$dwarf" ] || continue
-      if [ "$(dwarfdump --uuid "$dwarf" | awk '{print $2}' | sort -u)" \
-         != "$(dwarfdump --uuid "$embedded" | awk '{print $2}' | sort -u)" ]; then
-        continue
-      fi
+        # Only ship a dSYM whose UUID matches a binary actually embedded here.
+        binary_name="${name%.framework.dSYM}"
+        embedded="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/${binary_name}.framework/${binary_name}"
+        [ -f "$embedded" ] || continue
 
-      echo "Copying missing dSYM: ${name}"
-      cp -R "$dsym" "${DWARF_DSYM_FOLDER_PATH}/"
+        dwarf="${dsym}/Contents/Resources/DWARF/${binary_name}"
+        [ -f "$dwarf" ] || continue
+
+        # A fat dSYM (arm64 + arm64e) legitimately covers a thinned binary, so
+        # require containment, not equality, of the UUID sets.
+        dsym_uuids="$(dwarfdump --uuid "$dwarf" | awk '{print $2}' | sort -u)"
+        covered=1
+        for u in $(dwarfdump --uuid "$embedded" | awk '{print $2}' | sort -u); do
+          printf '%s\n' "$dsym_uuids" | grep -qxF "$u" || covered=0
+        done
+        [ "$covered" = "1" ] || continue
+
+        echo "Copying missing dSYM: ${name}"
+        cp -R "$dsym" "${DWARF_DSYM_FOLDER_PATH}/"
+      done
     done
   SCRIPT
   phase.run_only_for_deployment_postprocessing = '0'
